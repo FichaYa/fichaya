@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>FichaYa</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f5;min-height:100vh}
+.screen{display:none;min-height:100vh;padding:24px 20px;flex-direction:column}
+.screen.active{display:flex}
+.logo{text-align:center;margin:48px 0 32px}
+.logo h1{font-size:30px;font-weight:700;color:#1a1a2e}
+.logo p{color:#888;font-size:14px;margin-top:4px}
+label{display:block;font-size:13px;color:#555;font-weight:500;margin-bottom:6px}
+input{width:100%;padding:13px 14px;border:1px solid #ddd;border-radius:10px;font-size:15px;outline:none;background:#fff;margin-bottom:14px}
+input:focus{border-color:#1D9E75}
+.btn{width:100%;padding:14px;border:none;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer;margin-bottom:10px}
+.btn-green{background:#1D9E75;color:#fff}
+.btn-red{background:#E24B4A;color:#fff}
+.btn-outline{background:#fff;color:#1a1a2e;border:1px solid #ddd}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.err{background:#FCEBEB;color:#A32D2D;padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:14px;display:none}
+.header{background:#1a1a2e;color:#fff;padding:20px;border-radius:14px;margin-bottom:16px}
+.header h2{font-size:18px;font-weight:600}
+.header p{font-size:13px;opacity:.65;margin-top:3px}
+.geo{display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:10px;font-size:13px;font-weight:500;margin-bottom:20px}
+.geo-ok{background:#E1F5EE;color:#085041}
+.geo-err{background:#FCEBEB;color:#A32D2D}
+.geo-wait{background:#FAEEDA;color:#633806}
+.fichar-btn{width:100%;padding:18px;border:none;border-radius:14px;font-size:18px;font-weight:700;cursor:pointer;margin-bottom:12px}
+.scan-head{text-align:center;margin-bottom:16px}
+.scan-head h2{font-size:18px;font-weight:600;color:#1a1a2e}
+.scan-head p{font-size:13px;color:#888;margin-top:4px}
+#qr-reader{width:100%;border-radius:14px;overflow:hidden}
+.cbox{text-align:center;padding:32px 0 24px}
+.cicon{width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:38px}
+.cicon-ok{background:#E1F5EE}
+.cicon-err{background:#FCEBEB}
+.cbox h2{font-size:22px;font-weight:700;color:#1a1a2e;margin-bottom:6px}
+.cbox p{color:#888;font-size:14px;line-height:1.6}
+.drow{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0f0f0;font-size:14px}
+.drow:last-child{border-bottom:none}
+.dl{color:#888}.dv{font-weight:600;color:#1a1a2e}
+.det{background:#fff;border-radius:14px;padding:0 16px;margin-bottom:20px}
+.pass-wrap{position:relative;margin-bottom:14px}
+.pass-wrap input{margin-bottom:0;padding-right:44px}
+.pass-eye{position:absolute;right:14px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:18px;color:#888;background:none;border:none}
+</style>
+</head>
+<body>
+
+<div id="s-login" class="screen active">
+  <div class="logo"><h1>FichaYa</h1><p>Sistema de asistencia</p></div>
+  <div id="login-err" class="err"></div>
+  <label>Email</label>
+  <input type="email" id="l-email" placeholder="tu@empresa.com" autocomplete="email">
+  <label>Contraseña</label>
+  <div class="pass-wrap">
+    <input type="password" id="l-pass" placeholder="••••••••">
+    <button class="pass-eye" onclick="togglePass()">👁</button>
+  </div>
+  <button class="btn btn-green" id="btn-login" onclick="doLogin()">Ingresar</button>
+  <p style="text-align:center;font-size:12px;color:#aaa;margin-top:4px">Usuario y clave los asigna RRHH</p>
+</div>
+
+<div id="s-home" class="screen">
+  <div class="header">
+    <h2 id="h-nombre">Hola</h2>
+    <p id="h-fecha"></p>
+  </div>
+  <div id="geo-status" class="geo geo-wait">⏳ Verificando ubicación...</div>
+  <button id="btn-entrada" class="fichar-btn btn-green" onclick="iniciarFichada('ENTRADA')" disabled>Fichar entrada</button>
+  <button id="btn-salida" class="fichar-btn btn-red" onclick="iniciarFichada('SALIDA')" disabled>Fichar salida</button>
+  <button class="btn btn-outline" onclick="cerrarSesion()">Cerrar sesión</button>
+</div>
+
+<div id="s-scan" class="screen">
+  <div class="scan-head">
+    <h2>Escaneá el QR</h2>
+    <p>Apuntá la cámara al código de la entrada</p>
+  </div>
+  <div id="qr-reader"></div>
+  <button class="btn btn-outline" style="margin-top:16px" onclick="cancelarScan()">Cancelar</button>
+</div>
+
+<div id="s-confirm" class="screen">
+  <div class="cbox">
+    <div id="c-icon" class="cicon cicon-ok">✓</div>
+    <h2 id="c-titulo">Registrando...</h2>
+    <p id="c-sub"></p>
+  </div>
+  <div id="c-det" class="det"></div>
+  <button class="btn btn-green" onclick="volver()">Volver al inicio</button>
+</div>
+
+<script>
+var BACKEND = 'https://script.google.com/macros/s/AKfycbyYXCz9ovdATtXDanqZ96RhIl5OngQ_ea2_FsTL6uuUhBAyo5AdFLSeFDLGsP7brTGEWQ/exec';
+var user = JSON.parse(localStorage.getItem('fy_user')||'null');
+var geoOk=false,geoLat=null,geoLng=null,tipoFichada=null,scanner=null;
+var devId=localStorage.getItem('fy_dev')||(function(){var d='dev-'+Math.random().toString(36).substr(2,9);localStorage.setItem('fy_dev',d);return d;})();
+var devInfo=navigator.userAgent.substring(0,80);
+
+function show(id){document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active')});document.getElementById('s-'+id).classList.add('active');}
+function togglePass(){var i=document.getElementById('l-pass');i.type=i.type==='password'?'text':'password';}
+
+function doLogin(){
+  var email=document.getElementById('l-email').value.trim();
+  var pass=document.getElementById('l-pass').value.trim();
+  if(!email||!pass){showErr('Completá usuario y contraseña.');return;}
+  var btn=document.getElementById('btn-login');
+  btn.textContent='Ingresando...';btn.disabled=true;
+  fetch(BACKEND+'?action=login&email='+encodeURIComponent(email)+'&pass='+encodeURIComponent(pass))
+    .then(function(r){return r.json();})
+    .then(function(r){
+      btn.textContent='Ingresar';btn.disabled=false;
+      if(r.ok){user=r;localStorage.setItem('fy_user',JSON.stringify(r));iniciarHome();}
+      else showErr(r.error);
+    })
+    .catch(function(){btn.textContent='Ingresar';btn.disabled=false;showErr('Error de conexión.');});
+}
+
+function showErr(m){var e=document.getElementById('login-err');e.textContent=m;e.style.display='block';}
+
+function iniciarHome(){
+  var d=new Date();
+  var dias=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  var meses=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  document.getElementById('h-nombre').textContent='Hola, '+user.nombre+' '+user.apellido;
+  document.getElementById('h-fecha').textContent=dias[d.getDay()]+' '+d.getDate()+' de '+meses[d.getMonth()];
+  show('home');
+  verificarGeo();
+}
+
+function verificarGeo(){
+  var el=document.getElementById('geo-status');
+  el.className='geo geo-wait';el.textContent='⏳ Verificando ubicación...';
+  document.getElementById('btn-entrada').disabled=true;
+  document.getElementById('btn-salida').disabled=true;
+  if(!navigator.geolocation){el.className='geo geo-err';el.textContent='✗ Tu navegador no soporta GPS.';return;}
+  navigator.geolocation.getCurrentPosition(
+    function(p){geoLat=p.coords.latitude;geoLng=p.coords.longitude;geoOk=true;
+      el.className='geo geo-ok';el.textContent='✓ Ubicación verificada';
+      document.getElementById('btn-entrada').disabled=false;
+      document.getElementById('btn-salida').disabled=false;},
+    function(){el.className='geo geo-err';el.textContent='✗ No se pudo obtener ubicación. Activá el GPS y recargá.';},
+    {enableHighAccuracy:true,timeout:10000});
+}
+
+function iniciarFichada(tipo){
+  if(!geoOk){alert('Primero activá el GPS.');return;}
+  tipoFichada=tipo;
+  show('scan');
+  scanner=new Html5Qrcode('qr-reader');
+  scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:250,height:250}},
+    function(txt){scanner.stop().then(function(){procesarQR(txt);});},
+    function(){}
+  ).catch(function(e){alert('Permití el acceso a la cámara en tu navegador.');show('home');});
+}
+
+function cancelarScan(){if(scanner)scanner.stop().catch(function(){});show('home');}
+
+function procesarQR(token){
+  show('confirm');
+  document.getElementById('c-icon').textContent='⏳';
+  document.getElementById('c-icon').className='cicon';
+  document.getElementById('c-titulo').textContent='Registrando...';
+  document.getElementById('c-sub').textContent='';
+  document.getElementById('c-det').innerHTML='';
+  var params=new URLSearchParams({action:'fichar',idEmpleado:user.id,nombre:user.nombre,
+    apellido:user.apellido,sede:user.sede,tipo:tipoFichada,token:token,
+    lat:geoLat,lng:geoLng,devId:devId,devInfo:devInfo});
+  fetch(BACKEND+'?'+params.toString())
+    .then(function(r){return r.json();})
+    .then(function(r){
+      if(r.ok){
+        document.getElementById('c-icon').textContent='✓';
+        document.getElementById('c-icon').className='cicon cicon-ok';
+        document.getElementById('c-titulo').textContent='¡Fichada registrada!';
+        document.getElementById('c-det').innerHTML=
+          '<div class="drow"><span class="dl">Tipo</span><span class="dv">'+tipoFichada+'</span></div>'+
+          '<div class="drow"><span class="dl">Hora</span><span class="dv">'+r.hora+'</span></div>'+
+          '<div class="drow"><span class="dl">Sede</span><span class="dv">'+user.sede+'</span></div>'+
+          '<div class="drow"><span class="dl">GPS</span><span class="dv">✓ Validado</span></div>'+
+          '<div class="drow"><span class="dl">QR</span><span class="dv">✓ Válido</span></div>';
+      } else {
+        document.getElementById('c-icon').textContent='✗';
+        document.getElementById('c-icon').className='cicon cicon-err';
+        document.getElementById('c-titulo').textContent='No se pudo fichar';
+        document.getElementById('c-sub').textContent=r.error;
+      }
+    })
+    .catch(function(){
+      document.getElementById('c-icon').textContent='✗';
+      document.getElementById('c-icon').className='cicon cicon-err';
+      document.getElementById('c-titulo').textContent='Error de conexión';
+      document.getElementById('c-sub').textContent='Intentá de nuevo.';
+    });
+}
+
+function volver(){show('home');verificarGeo();}
+function cerrarSesion(){localStorage.removeItem('fy_user');user=null;show('login');}
+document.getElementById('l-pass').addEventListener('keypress',function(e){if(e.key==='Enter')doLogin();});
+if(user)iniciarHome();
+</script>
+</body>
+</html>

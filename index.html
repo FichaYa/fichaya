@@ -145,7 +145,7 @@ function verificarGeo(){
       document.getElementById('btn-entrada').disabled=false;
       document.getElementById('btn-salida').disabled=false;},
     function(){el.className='geo geo-err';el.textContent='✗ No se pudo obtener ubicación. Activá el GPS y recargá.';},
-    {enableHighAccuracy:true,timeout:10000});
+    {enableHighAccuracy:true,timeout:25000});
 }
 
 function iniciarFichada(tipo){
